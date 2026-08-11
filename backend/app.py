@@ -116,6 +116,8 @@ class _Session:
     asm_log_profile_created: bool | None = None
     afm_log_profile: str | None = None
     afm_log_profile_created: bool | None = None
+    dns_log_profile: str | None = None
+    dns_log_profile_created: bool | None = None
     http_analytics_profile: str | None = None
     http_analytics_profile_created: bool | None = None
     tcp_analytics_profile: str | None = None
@@ -129,10 +131,12 @@ class _Session:
     export_ltm_logs: bool = True
     export_asm_logs: bool = True
     export_afm_logs: bool = True
+    export_dns_logs: bool = True
     export_avr_logs: bool = True
     prov_ltm: bool = True
     prov_asm: bool = False
     prov_afm: bool = False
+    prov_dns: bool = False
     prov_avr: bool = False
     metric_endpoints: list[str] = field(default_factory=list)
     tmctl_tables: list[str] = field(default_factory=list)
@@ -167,6 +171,8 @@ def _session_persist_payload(session_id: str, sess: _Session) -> dict[str, Any]:
             "asm_log_profile_created": sess.asm_log_profile_created,
             "afm_log_profile": sess.afm_log_profile,
             "afm_log_profile_created": sess.afm_log_profile_created,
+            "dns_log_profile": sess.dns_log_profile,
+            "dns_log_profile_created": sess.dns_log_profile_created,
             "http_analytics_profile": sess.http_analytics_profile,
             "http_analytics_profile_created": sess.http_analytics_profile_created,
             "tcp_analytics_profile": sess.tcp_analytics_profile,
@@ -180,10 +186,12 @@ def _session_persist_payload(session_id: str, sess: _Session) -> dict[str, Any]:
             "export_ltm_logs": sess.export_ltm_logs,
             "export_asm_logs": sess.export_asm_logs,
             "export_afm_logs": sess.export_afm_logs,
+            "export_dns_logs": sess.export_dns_logs,
             "export_avr_logs": sess.export_avr_logs,
             "prov_ltm": sess.prov_ltm,
             "prov_asm": sess.prov_asm,
             "prov_afm": sess.prov_afm,
+            "prov_dns": sess.prov_dns,
             "prov_avr": sess.prov_avr,
             "metric_endpoints": list(sess.metric_endpoints),
             "tmctl_tables": list(sess.tmctl_tables),
@@ -261,6 +269,8 @@ def _session_from_record(record: dict[str, Any]) -> _Session:
         asm_log_profile_created=record.get("asm_log_profile_created"),
         afm_log_profile=record.get("afm_log_profile"),
         afm_log_profile_created=record.get("afm_log_profile_created"),
+        dns_log_profile=record.get("dns_log_profile"),
+        dns_log_profile_created=record.get("dns_log_profile_created"),
         http_analytics_profile=record.get("http_analytics_profile"),
         http_analytics_profile_created=record.get("http_analytics_profile_created"),
         tcp_analytics_profile=record.get("tcp_analytics_profile"),
@@ -274,10 +284,12 @@ def _session_from_record(record: dict[str, Any]) -> _Session:
         export_ltm_logs=bool(record.get("export_ltm_logs", True)),
         export_asm_logs=bool(record.get("export_asm_logs", True)),
         export_afm_logs=bool(record.get("export_afm_logs", True)),
+        export_dns_logs=bool(record.get("export_dns_logs", True)),
         export_avr_logs=bool(record.get("export_avr_logs", True)),
         prov_ltm=bool(record.get("prov_ltm", True)),
         prov_asm=bool(record.get("prov_asm", False)),
         prov_afm=bool(record.get("prov_afm", False)),
+        prov_dns=bool(record.get("prov_dns", False)),
         prov_avr=bool(record.get("prov_avr", False)),
         metric_endpoints=[
             str(ep) for ep in (record.get("metric_endpoints") or []) if str(ep).strip()
@@ -401,6 +413,8 @@ def _session_to_dict(session_id: str, sess: _Session) -> dict[str, Any]:
         "asm_log_profile_created": sess.asm_log_profile_created,
         "afm_log_profile": sess.afm_log_profile,
         "afm_log_profile_created": sess.afm_log_profile_created,
+        "dns_log_profile": sess.dns_log_profile,
+        "dns_log_profile_created": sess.dns_log_profile_created,
         "http_analytics_profile": sess.http_analytics_profile,
         "http_analytics_profile_created": sess.http_analytics_profile_created,
         "tcp_analytics_profile": sess.tcp_analytics_profile,
@@ -414,10 +428,12 @@ def _session_to_dict(session_id: str, sess: _Session) -> dict[str, Any]:
         "export_ltm_logs": sess.export_ltm_logs,
         "export_asm_logs": sess.export_asm_logs,
         "export_afm_logs": sess.export_afm_logs,
+        "export_dns_logs": sess.export_dns_logs,
         "export_avr_logs": sess.export_avr_logs,
         "prov_ltm": sess.prov_ltm,
         "prov_asm": sess.prov_asm,
         "prov_afm": sess.prov_afm,
+        "prov_dns": sess.prov_dns,
         "prov_avr": sess.prov_avr,
         "connected_since": sess.created,
         "has_log_resources": session_has_log_resources(sess),
@@ -558,6 +574,7 @@ class ConnectBody(BaseModel):
     export_ltm_logs: bool = True
     export_asm_logs: bool = True
     export_afm_logs: bool = True
+    export_dns_logs: bool = True
     export_avr_logs: bool = True
 
 
@@ -572,6 +589,8 @@ class ConnectResponse(BaseModel):
     asm_log_profile_created: bool | None = None
     afm_log_profile: str | None = None
     afm_log_profile_created: bool | None = None
+    dns_log_profile: str | None = None
+    dns_log_profile_created: bool | None = None
     http_analytics_profile: str | None = None
     http_analytics_profile_created: bool | None = None
     tcp_analytics_profile: str | None = None
@@ -584,10 +603,12 @@ class ConnectResponse(BaseModel):
     export_ltm_logs: bool = True
     export_asm_logs: bool = True
     export_afm_logs: bool = True
+    export_dns_logs: bool = True
     export_avr_logs: bool = True
     prov_ltm: bool = True
     prov_asm: bool = False
     prov_afm: bool = False
+    prov_dns: bool = False
     prov_avr: bool = False
 
 
@@ -654,6 +675,7 @@ class LogOptionsBody(BaseModel):
     export_ltm_logs: bool | None = None
     export_asm_logs: bool | None = None
     export_afm_logs: bool | None = None
+    export_dns_logs: bool | None = None
     export_avr_logs: bool | None = None
 
 
@@ -798,6 +820,7 @@ def connect(body: ConnectBody, request: Request) -> ConnectResponse:
     export_ltm_logs = body.export_ltm_logs if module_logs else False
     export_asm_logs = body.export_asm_logs if module_logs else False
     export_afm_logs = body.export_afm_logs if module_logs else False
+    export_dns_logs = body.export_dns_logs if module_logs else False
     export_avr_logs = body.export_avr_logs if module_logs else False
     try:
         existing = _find_session_id_for_host(body.host)
@@ -825,6 +848,8 @@ def connect(body: ConnectBody, request: Request) -> ConnectResponse:
         asm_log_profile_created: bool | None = None
         afm_log_profile: str | None = None
         afm_log_profile_created: bool | None = None
+        dns_log_profile: str | None = None
+        dns_log_profile_created: bool | None = None
         http_analytics_profile: str | None = None
         http_analytics_profile_created: bool | None = None
         tcp_analytics_profile: str | None = None
@@ -835,11 +860,14 @@ def connect(body: ConnectBody, request: Request) -> ConnectResponse:
         prov_ltm = False
         prov_asm = False
         prov_afm = False
+        prov_dns = False
         prov_avr = False
         try:
             prov_ltm = is_module_provisioned(client, "ltm")
             prov_asm = is_module_provisioned(client, "asm")
             prov_afm = is_module_provisioned(client, "afm")
+            # BIG-IP DNS is provisioned as module "gtm".
+            prov_dns = is_module_provisioned(client, "gtm")
             prov_avr = is_module_provisioned(client, "avr")
         except BigIPError as exc:
             warning = _append_warning(
@@ -858,7 +886,13 @@ def connect(body: ConnectBody, request: Request) -> ConnectResponse:
                     warning,
                     f"Connected, but could not enable system log forwarding ({exc}).",
                 )
-        if module_logs and (export_ltm_logs or export_asm_logs or export_afm_logs or export_avr_logs):
+        if module_logs and (
+            export_ltm_logs
+            or export_asm_logs
+            or export_afm_logs
+            or export_dns_logs
+            or export_avr_logs
+        ):
             try:
                 log_host = resolve_syslog_host(browser_host=_browser_host(request))
                 profiles = ensure_log_profiles_via_as3(
@@ -867,6 +901,7 @@ def connect(body: ConnectBody, request: Request) -> ConnectResponse:
                     include_ltm=export_ltm_logs,
                     include_asm=export_asm_logs,
                     include_afm=export_afm_logs,
+                    include_dns=export_dns_logs,
                     include_avr=export_avr_logs,
                 )
                 request_log_profile = profiles.request_log_profile
@@ -875,6 +910,8 @@ def connect(body: ConnectBody, request: Request) -> ConnectResponse:
                 asm_log_profile_created = profiles.asm_log_profile_created
                 afm_log_profile = profiles.afm_log_profile
                 afm_log_profile_created = profiles.afm_log_profile_created
+                dns_log_profile = profiles.dns_log_profile
+                dns_log_profile_created = profiles.dns_log_profile_created
                 http_analytics_profile = profiles.http_analytics_profile
                 http_analytics_profile_created = profiles.http_analytics_profile_created
                 tcp_analytics_profile = profiles.tcp_analytics_profile
@@ -909,6 +946,8 @@ def connect(body: ConnectBody, request: Request) -> ConnectResponse:
             asm_log_profile_created=asm_log_profile_created,
             afm_log_profile=afm_log_profile,
             afm_log_profile_created=afm_log_profile_created,
+            dns_log_profile=dns_log_profile,
+            dns_log_profile_created=dns_log_profile_created,
             http_analytics_profile=http_analytics_profile,
             http_analytics_profile_created=http_analytics_profile_created,
             tcp_analytics_profile=tcp_analytics_profile,
@@ -922,10 +961,12 @@ def connect(body: ConnectBody, request: Request) -> ConnectResponse:
             export_ltm_logs=export_ltm_logs,
             export_asm_logs=export_asm_logs,
             export_afm_logs=export_afm_logs,
+            export_dns_logs=export_dns_logs,
             export_avr_logs=export_avr_logs,
             prov_ltm=prov_ltm,
             prov_asm=prov_asm,
             prov_afm=prov_afm,
+            prov_dns=prov_dns,
             prov_avr=prov_avr,
             metric_endpoints=[],
             tmctl_tables=[],
@@ -942,6 +983,8 @@ def connect(body: ConnectBody, request: Request) -> ConnectResponse:
             asm_log_profile_created=asm_log_profile_created,
             afm_log_profile=afm_log_profile,
             afm_log_profile_created=afm_log_profile_created,
+            dns_log_profile=dns_log_profile,
+            dns_log_profile_created=dns_log_profile_created,
             http_analytics_profile=http_analytics_profile,
             http_analytics_profile_created=http_analytics_profile_created,
             tcp_analytics_profile=tcp_analytics_profile,
@@ -954,10 +997,12 @@ def connect(body: ConnectBody, request: Request) -> ConnectResponse:
             export_ltm_logs=export_ltm_logs,
             export_asm_logs=export_asm_logs,
             export_afm_logs=export_afm_logs,
+            export_dns_logs=export_dns_logs,
             export_avr_logs=export_avr_logs,
             prov_ltm=prov_ltm,
             prov_asm=prov_asm,
             prov_afm=prov_afm,
+            prov_dns=prov_dns,
             prov_avr=prov_avr,
         )
     except HTTPException:
@@ -998,6 +1043,8 @@ def update_log_options(session_id: str, body: LogOptionsBody, request: Request) 
         raise HTTPException(status_code=400, detail="ASM is not provisioned on this BIG-IP.")
     if body.export_afm_logs is True and not s.prov_afm:
         raise HTTPException(status_code=400, detail="AFM is not provisioned on this BIG-IP.")
+    if body.export_dns_logs is True and not s.prov_dns:
+        raise HTTPException(status_code=400, detail="DNS (GTM) is not provisioned on this BIG-IP.")
     if body.export_avr_logs is True and not s.prov_avr:
         raise HTTPException(status_code=400, detail="AVR is not provisioned on this BIG-IP.")
 
@@ -1005,6 +1052,7 @@ def update_log_options(session_id: str, body: LogOptionsBody, request: Request) 
     _set("export_ltm_logs", body.export_ltm_logs)
     _set("export_asm_logs", body.export_asm_logs)
     _set("export_afm_logs", body.export_afm_logs)
+    _set("export_dns_logs", body.export_dns_logs)
     _set("export_avr_logs", body.export_avr_logs)
 
     warning: str | None = None
@@ -1019,7 +1067,11 @@ def update_log_options(session_id: str, body: LogOptionsBody, request: Request) 
 
     # Apply AS3 profiles as requested (only when module logs were enabled at connect).
     if s.export_logs and (
-        s.export_ltm_logs or s.export_asm_logs or s.export_afm_logs or s.export_avr_logs
+        s.export_ltm_logs
+        or s.export_asm_logs
+        or s.export_afm_logs
+        or s.export_dns_logs
+        or s.export_avr_logs
     ):
         try:
             log_host = resolve_syslog_host(browser_host=_browser_host(request))
@@ -1029,11 +1081,13 @@ def update_log_options(session_id: str, body: LogOptionsBody, request: Request) 
                 include_ltm=s.export_ltm_logs,
                 include_asm=s.export_asm_logs,
                 include_afm=s.export_afm_logs,
+                include_dns=s.export_dns_logs,
                 include_avr=s.export_avr_logs,
             )
             s.request_log_profile = profiles.request_log_profile
             s.asm_log_profile = profiles.asm_log_profile
             s.afm_log_profile = profiles.afm_log_profile
+            s.dns_log_profile = profiles.dns_log_profile
             s.http_analytics_profile = profiles.http_analytics_profile
             s.tcp_analytics_profile = profiles.tcp_analytics_profile
             s.log_syslog_target = profiles.log_syslog_target
@@ -1345,7 +1399,13 @@ def _resolve_export_sessions(
             )
         if sess.export_system_logs or (
             sess.export_logs
-            and (sess.export_ltm_logs or sess.export_asm_logs or sess.export_afm_logs or sess.export_avr_logs)
+            and (
+                sess.export_ltm_logs
+                or sess.export_asm_logs
+                or sess.export_afm_logs
+                or sess.export_dns_logs
+                or sess.export_avr_logs
+            )
         ):
             log_hosts.append(label)
     if not metrics_clients and not log_hosts:
@@ -1382,10 +1442,11 @@ def _start_export(body: ExportStartBody) -> dict[str, Any]:
         "syslog_target": log_cfg["log_syslog_target"] if log_hosts else None,
         "hsl_target": log_cfg["log_hsl_target"] if log_hosts else None,
         "note": (
-            "BIG-IP forwards ASM/AFM logs via syslog to "
+            "BIG-IP forwards ASM/AFM/DNS logs via syslog to "
             f"{log_cfg['log_syslog_target']} and LTM request/response logs via HSL to "
             f"{log_cfg['log_hsl_target']}. Attach logging profiles to virtual servers "
-            "and ensure BIG-IP can reach both addresses."
+            "(DNS: attach the DNS Logging profile on a DNS profile) and ensure BIG-IP "
+            "can reach both addresses."
             if log_hosts
             else None
         ),

@@ -90,6 +90,8 @@ type BigIPDevice = {
   asm_log_profile_created?: boolean | null;
   afm_log_profile?: string | null;
   afm_log_profile_created?: boolean | null;
+  dns_log_profile?: string | null;
+  dns_log_profile_created?: boolean | null;
   http_analytics_profile?: string | null;
   http_analytics_profile_created?: boolean | null;
   tcp_analytics_profile?: string | null;
@@ -103,10 +105,12 @@ type BigIPDevice = {
   export_ltm_logs?: boolean;
   export_asm_logs?: boolean;
   export_afm_logs?: boolean;
+  export_dns_logs?: boolean;
   export_avr_logs?: boolean;
   prov_ltm?: boolean;
   prov_asm?: boolean;
   prov_afm?: boolean;
+  prov_dns?: boolean;
   prov_avr?: boolean;
   connected_since?: number;
   has_log_resources?: boolean;
@@ -129,6 +133,7 @@ function deviceHasModuleLogsActive(device: BigIPDevice): boolean {
     device.export_ltm_logs !== false ||
     device.export_asm_logs !== false ||
     device.export_afm_logs !== false ||
+    device.export_dns_logs !== false ||
     device.export_avr_logs !== false
   );
 }
@@ -143,6 +148,7 @@ function deviceHasLogResources(device: BigIPDevice): boolean {
     device.request_log_profile ||
       device.asm_log_profile ||
       device.afm_log_profile ||
+      device.dns_log_profile ||
       device.http_analytics_profile ||
       device.tcp_analytics_profile ||
       device.system_syslog_target ||
@@ -490,6 +496,7 @@ export default function App() {
           export_ltm_logs: connectExportLogs,
           export_asm_logs: connectExportLogs,
           export_afm_logs: connectExportLogs,
+          export_dns_logs: connectExportLogs,
           export_avr_logs: connectExportLogs,
         }),
       });
@@ -591,7 +598,7 @@ export default function App() {
       sessionId: string,
       patch: Partial<Pick<
         BigIPDevice,
-        "export_system_logs" | "export_ltm_logs" | "export_asm_logs" | "export_afm_logs" | "export_avr_logs"
+        "export_system_logs" | "export_ltm_logs" | "export_asm_logs" | "export_afm_logs" | "export_dns_logs" | "export_avr_logs"
       >>,
     ) => {
       setBusy(true);
@@ -1409,7 +1416,7 @@ export default function App() {
         <h2>BIG-IP connections ({devices.length} connected)</h2>
         <p className="muted">
           Connect one or more management addresses. Metrics are tagged per device (
-          <code>bigip.host</code>). After connect, use per-device toggles for LTM/ASM/AFM/AVR logs and
+          <code>bigip.host</code>). After connect, use per-device toggles for LTM/ASM/AFM/DNS/AVR logs and
           system syslog. Reconnecting the same host replaces the previous session.
         </p>
         <h3 className="subsection-title">Currently connected</h3>
@@ -1443,7 +1450,7 @@ export default function App() {
                 {d.warning && <span className="device-list-warn">{d.warning}</span>}
                 {d.export_logs && (
                 <div className="device-list-options">
-                  {(d.prov_ltm || d.prov_asm || d.prov_afm || d.prov_avr) && (
+                  {(d.prov_ltm || d.prov_asm || d.prov_afm || d.prov_dns || d.prov_avr) && (
                     <div className="device-list-options-row">
                       <span className="muted">Logs</span>
                       {d.prov_ltm && (
@@ -1480,6 +1487,18 @@ export default function App() {
                             }
                           />
                           AFM
+                        </label>
+                      )}
+                      {d.prov_dns && (
+                        <label className="check">
+                          <input
+                            type="checkbox"
+                            checked={d.export_dns_logs !== false}
+                            onChange={(e) =>
+                              void updateDeviceLogOptions(d.session_id, { export_dns_logs: e.target.checked })
+                            }
+                          />
+                          DNS
                         </label>
                       )}
                       {d.prov_avr && (

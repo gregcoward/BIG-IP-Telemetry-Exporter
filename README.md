@@ -1,6 +1,6 @@
 # BIG-IP Telemetry Exporter
 
-Pull **metrics** from F5 BIG-IP iControl REST APIs and forward **logs** from BIG-IP (LTM, ASM, AFM, AVR, and system syslog) to an [OpenTelemetry Collector](https://github.com/open-telemetry/opentelemetry-collector) using separate metric and log pipelines.
+Pull **metrics** from F5 BIG-IP iControl REST APIs and forward **logs** from BIG-IP (LTM, ASM, AFM, DNS, AVR, and system syslog) to an [OpenTelemetry Collector](https://github.com/open-telemetry/opentelemetry-collector) using separate metric and log pipelines.
 
 The React UI is styled similarly to [BIG-IP-Telemetry-Streaming-Validator-and-Configurator](https://github.com/gregcoward/BIG-IP-Telemetry-Streaming-Configurator): connect to one or more BIG-IPs, choose what to export, configure collector exporters, and start export.
 
@@ -57,7 +57,7 @@ flowchart LR
 | Component | Role |
 |-----------|------|
 | **Python backend** | Sessions to one or more BIG-IPs; polls selected `/mgmt/.../stats` endpoints; configures remote logging via AS3 and system syslog; pushes OTLP metrics to the collector |
-| **OTEL Collector** | Receives OTLP metrics on `:4318`; receives BIG-IP logs on syslog `:5140` (ASM/AFM) and tcplog `:5141` (LTM request logging); forwards via UI-configured exporters |
+| **OTEL Collector** | Receives OTLP metrics on `:4318`; receives BIG-IP logs on syslog `:5140` (ASM/AFM/DNS) and tcplog `:5141` (LTM request logging); forwards via UI-configured exporters |
 | **React frontend** | Multi-BIG-IP connect form, per-device log export toggles (provisioned modules only), API catalog, split metric/log collector exporters, export controls |
 
 ## Authentication Security
@@ -122,7 +122,7 @@ flowchart TD
 
 | Step | UI section | Outcome |
 |------|------------|---------|
-| 1 | **BIG-IP connections** | Authenticate; enable per-device log types (LTM, ASM, AFM, AVR, system) based on provisioned modules |
+| 1 | **BIG-IP connections** | Authenticate; enable per-device log types (LTM, ASM, AFM, DNS, AVR, system) based on provisioned modules |
 | 2 | **API endpoints** | Choose which `/mgmt/...` paths to poll for metrics (stats paths recommended) |
 | 2b | **tmctl tables** | Optional: choose **TMCTL TABLES** in the API endpoints/tmctl module filter |
 | 3 | **OpenTelemetry Collector exporters** | Configure metric and log exporters separately; **Apply collector config** restarts the collector |
@@ -133,7 +133,7 @@ flowchart TD
 | Area | What it shows |
 |------|----------------|
 | **Connected status bar** (top, when ≥1 device) | Count, chips, export selection summary, **Refresh list**, auto-refresh every 45 seconds |
-| **BIG-IP connections** | Device list with export checkboxes, per-device log toggles (LTM/ASM/AFM/AVR when provisioned), system syslog, **Remove**, connect form |
+| **BIG-IP connections** | Device list with export checkboxes, per-device log toggles (LTM/ASM/AFM/DNS/AVR when provisioned), system syslog, **Remove**, connect form |
 | **API endpoints & tmctl tables** | iControl REST path catalog plus **TMCTL TABLES** module for tmctl stats |
 | **OpenTelemetry Collector exporters** | Separate **metric** and **log** exporter sections; apply restarts collector |
 | **Export to collector** | OTLP metrics settings and poll interval |
@@ -157,7 +157,7 @@ Open the UI (`http://<HOST-IP>:8001` on Ubuntu, or port-forward on Kubernetes).
 - **Remove** — logs out and drops that session (`DELETE /api/session/{id}`).
 - Reconnecting the **same host** replaces the previous session for that IP.
 
-On the connect form, choose **Export metrics** and/or **Export logs** (AS3 remote logging profiles). Use per-device toggles after connect for LTM/ASM/AFM/AVR and **System → syslog (:5140)**.
+On the connect form, choose **Export metrics** and/or **Export logs** (AS3 remote logging profiles). Use per-device toggles after connect for LTM/ASM/AFM/DNS/AVR and **System → syslog (:5140)**.
 
 The **BIG-IP connections** card shows the count in its title and lists devices when connected. The top status bar appears only after the first device is connected.
 
@@ -165,14 +165,14 @@ Each connected device appears in a list with:
 
 - A **checkbox** — include or exclude from export (at least one must be checked before **Start export**).
 - **Label**, management address, and export mode summary.
-- **Logs** row — toggles for **LTM**, **ASM**, **AFM**, **AVR** (only if that module is provisioned on the device).
+- **Logs** row — toggles for **LTM**, **ASM**, **AFM**, **DNS**, **AVR** (only if that module is provisioned on the device).
 - **System → syslog (:5140)** — toggle system syslog forwarding to the collector (per device, after connect).
 - **Warning** — token extension, AS3, syslog, or provisioning issues.
 - **Remove** — disconnect the session.
 
 On connect (and when you change log toggles), the backend:
 
-1. Reads module provisioning (`ltm`, `asm`, `afm`, `avr`).
+1. Reads module provisioning (`ltm`, `asm`, `afm`, `gtm`/DNS, `avr`).
 2. Optionally configures **system syslog** forwarding (`/mgmt/tm/sys/syslog` include → TCP `:5140`).
 3. If any module log profile is enabled, verifies **F5 AS3**, then **POST**s an AS3 declaration with logging/analytics objects for provisioned modules only:
 
@@ -181,6 +181,7 @@ On connect (and when you change log toggles), the backend:
 | LTM request-log | `/Common/bigip-telemetry-requestlog` | **Request Logging** | HSL tcplog **5141** |
 | ASM security log | `/Common/bigip-telemetry-asm-log` | **Security Log Profile** (Application Security) | syslog **5140** |
 | AFM security log | `/Common/bigip-telemetry-afm-log` | **Security Log Profile** (Network Firewall) | syslog **5140** |
+| DNS logging | `/Common/bigip-telemetry-dns-log` | **DNS Logging** profile on a **DNS** profile | syslog **5140** |
 | AVR HTTP analytics | `/Common/bigip-telemetry-http-analytics` | HTTP **Analytics** profile | (analytics events) |
 | AVR TCP analytics | `/Common/bigip-telemetry-tcp-analytics` | TCP **Analytics** profile | (analytics events) |
 
@@ -227,13 +228,15 @@ Treat the session store like a secrets file: restrict filesystem permissions. On
 | `BIGIP_REQUEST_LOG_PROFILE_NAME` | `bigip-telemetry-requestlog` | LTM request-log profile name |
 | `BIGIP_ASM_LOG_PROFILE_NAME` | `bigip-telemetry-asm-log` | ASM security log profile name |
 | `BIGIP_AFM_LOG_PROFILE_NAME` | `bigip-telemetry-afm-log` | AFM security log profile name |
+| `BIGIP_DNS_LOG_PROFILE_NAME` | `bigip-telemetry-dns-log` | DNS logging profile name |
 | `BIGIP_LOG_PROFILE_PARTITION` | `Common` | Partition for all exporter-managed profiles |
 | `BIGIP_LOG_SYSLOG_HOST` | Auto-detected LAN IP (or browser host); must be reachable from BIG-IP — not `127.0.0.1` |
-| `BIGIP_LOG_SYSLOG_PORT` | `5140` | Collector syslog receiver (ASM/AFM security logs, RFC5424) |
+| `BIGIP_LOG_SYSLOG_PORT` | `5140` | Collector syslog receiver (ASM/AFM/DNS security and DNS query logs, RFC5424) |
 | `BIGIP_LOG_HSL_PORT` | `5141` | Collector tcplog receiver (LTM request/response logs via HSL) |
 | `BIGIP_REQUEST_LOG_AUTO_CREATE` | `true` | Set `false` to skip LTM profile on connect |
 | `BIGIP_ASM_LOG_AUTO_CREATE` | `true` | Set `false` to skip ASM profile on connect |
 | `BIGIP_AFM_LOG_AUTO_CREATE` | `true` | Set `false` to skip AFM profile on connect |
+| `BIGIP_DNS_LOG_AUTO_CREATE` | `true` | Set `false` to skip DNS profile on connect |
 | `BIGIP_AFM_LOG_PUBLISHER` | `/Common/local-db-publisher` | Log publisher for AFM network events |
 | `BIGIP_HTTP_ANALYTICS_PROFILE_NAME` | `bigip-telemetry-http-analytics` | AVR HTTP analytics profile name |
 | `BIGIP_TCP_ANALYTICS_PROFILE_NAME` | `bigip-telemetry-tcp-analytics` | AVR TCP analytics profile name |
@@ -342,7 +345,7 @@ REST equivalent: `POST /api/export/start` with body `{ "session_ids": ["..."], "
 | AS3 / profile errors | Use **admin** account for AS3 install; allow up to 180s for `/info`; check `BIGIP_AS3_RPM_PATH`, provisioning, and `BIGIP_LOG_SYSLOG_HOST` (not loopback) |
 | No metrics at downstream sink | Export running? Devices checked for metrics? Collector up? OTLP URL correct? Metric exporters configured? |
 | Only one device in metrics | Confirm multiple devices checked; use `bigip_host` in PromQL |
-| Log options missing | Module not provisioned on BIG-IP (LTM/ASM/AFM/AVR toggles hidden) |
+| Log options missing | Module not provisioned on BIG-IP (LTM/ASM/AFM/DNS/AVR toggles hidden) |
 | `{"detail":"Not Found"}` on `/` | Build UI: `cd frontend && npm ci && npm run build`, restart API |
 
 ## Installation options
@@ -411,7 +414,7 @@ Verify the collector is running:
 | `otel-collector` | 4318 | OTLP HTTP (backend sends metrics here) |
 | `otel-collector` | 8889 | Prometheus scrape endpoint (default when no metric exporters configured) |
 | `prometheus` | 9090 | Prometheus UI (scrapes collector :8889) |
-| `otel-collector` | 5140 | Syslog receiver (ASM/AFM security logs, system syslog) |
+| `otel-collector` | 5140 | Syslog receiver (ASM/AFM/DNS logs, system syslog) |
 | `otel-collector` | 5141 | tcplog receiver (LTM request/response logs via HSL) |
 | `otel-collector` | 13133 | Health check |
 
@@ -473,7 +476,7 @@ echo "UI: http://${HOST_IP}:8001"
 Follow the **[User guide](#user-guide)**. Quick checklist:
 
 1. Open **`http://<HOST-IP>:8001`**.
-2. **BIG-IP connections** — connect with **Export metrics** and/or **Export logs**; use per-device toggles for LTM/ASM/AFM/AVR and system syslog.
+2. **BIG-IP connections** — connect with **Export metrics** and/or **Export logs**; use per-device toggles for LTM/ASM/AFM/DNS/AVR and system syslog.
 3. **API endpoints** — select stats paths (defaults are pre-selected).
 4. **Collector exporters** (optional) → **Apply collector config** (auto-restarts collector).
 5. **Export** — OTLP `http://127.0.0.1:4318` → **Start export**.
@@ -620,7 +623,7 @@ kubectl -n bigip-telemetry port-forward --address 0.0.0.0 svc/bigip-telemetry-ba
 Follow the **[User guide](#user-guide)**. Kubernetes-specific checklist:
 
 1. Open **`http://<HOST-IP>:8001`** (port-forward `8001:8000`).
-2. Connect with **Export metrics** and/or log options; use per-device LTM/ASM/AFM/AVR and system syslog toggles.
+2. Connect with **Export metrics** and/or log options; use per-device LTM/ASM/AFM/DNS/AVR and system syslog toggles.
 3. Select APIs; configure **metric** and **log** collector exporters → **Apply collector config** (auto-restarts collector, or run `./scripts/k8s-apply-collector-config.sh`).
 4. **Start export** — OTLP endpoint should remain the in-cluster URL (`http://otel-collector.bigip-telemetry.svc.cluster.local:4318`).
 5. For log export, ensure BIG-IP can reach collector **5140** / **5141**; set `BIGIP_LOG_SYSLOG_HOST` on the backend if needed.

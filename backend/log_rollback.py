@@ -15,6 +15,7 @@ def session_has_log_resources(sess: Any) -> bool:
         getattr(sess, "request_log_profile", None)
         or getattr(sess, "asm_log_profile", None)
         or getattr(sess, "afm_log_profile", None)
+        or getattr(sess, "dns_log_profile", None)
         or getattr(sess, "http_analytics_profile", None)
         or getattr(sess, "tcp_analytics_profile", None)
         or getattr(sess, "system_syslog_target", None)
@@ -33,6 +34,8 @@ def clear_session_log_resources(sess: Any) -> None:
     sess.asm_log_profile_created = None
     sess.afm_log_profile = None
     sess.afm_log_profile_created = None
+    sess.dns_log_profile = None
+    sess.dns_log_profile_created = None
     sess.http_analytics_profile = None
     sess.http_analytics_profile_created = None
     sess.tcp_analytics_profile = None
@@ -44,6 +47,7 @@ def clear_session_log_resources(sess: Any) -> None:
     sess.export_ltm_logs = False
     sess.export_asm_logs = False
     sess.export_afm_logs = False
+    sess.export_dns_logs = False
     sess.export_avr_logs = False
 
 

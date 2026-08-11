@@ -31,6 +31,7 @@ DEFAULT_DECLARATION_ID = "bigip_telemetry_exporter_log_profiles"
 DEFAULT_REQUEST_LOG_NAME = "bigip-telemetry-requestlog"
 DEFAULT_ASM_LOG_NAME = "bigip-telemetry-asm-log"
 DEFAULT_AFM_LOG_NAME = "bigip-telemetry-afm-log"
+DEFAULT_DNS_LOG_NAME = "bigip-telemetry-dns-log"
 DEFAULT_HTTP_ANALYTICS_NAME = "bigip-telemetry-http-analytics"
 DEFAULT_TCP_ANALYTICS_NAME = "bigip-telemetry-tcp-analytics"
 
@@ -57,6 +58,8 @@ class LogProfilesResult:
     asm_log_profile_created: bool | None = None
     afm_log_profile: str | None = None
     afm_log_profile_created: bool | None = None
+    dns_log_profile: str | None = None
+    dns_log_profile_created: bool | None = None
     http_analytics_profile: str | None = None
     http_analytics_profile_created: bool | None = None
     tcp_analytics_profile: str | None = None
@@ -96,6 +99,10 @@ def _afm_name() -> str:
     return os.environ.get("BIGIP_AFM_LOG_PROFILE_NAME", DEFAULT_AFM_LOG_NAME).strip()
 
 
+def _dns_name() -> str:
+    return os.environ.get("BIGIP_DNS_LOG_PROFILE_NAME", DEFAULT_DNS_LOG_NAME).strip()
+
+
 def _http_analytics_name() -> str:
     return os.environ.get("BIGIP_HTTP_ANALYTICS_PROFILE_NAME", DEFAULT_HTTP_ANALYTICS_NAME).strip()
 
@@ -123,6 +130,10 @@ def _asm_enabled() -> bool:
 
 def _afm_enabled() -> bool:
     return _auto_create("BIGIP_AFM_LOG_AUTO_CREATE")
+
+
+def _dns_enabled() -> bool:
+    return _auto_create("BIGIP_DNS_LOG_AUTO_CREATE")
 
 
 def _http_analytics_enabled() -> bool:
@@ -269,6 +280,22 @@ def _afm_security_log_profile() -> dict[str, Any]:
     }
 
 
+def _dns_logging_profile() -> dict[str, Any]:
+    """DNS query/response logging — remote syslog via shared log publisher (AS3 3.41+)."""
+    return {
+        "class": "DNS_Logging_Profile",
+        "remark": "BIG-IP Telemetry Exporter DNS logging",
+        "logQueriesEnabled": True,
+        "logResponsesEnabled": True,
+        "includeCompleteAnswer": True,
+        "includeQueryId": True,
+        "includeSource": True,
+        "includeTimestamp": True,
+        "includeView": True,
+        "logPublisher": {"use": LOG_PUBLISHER_NAME},
+    }
+
+
 def _http_analytics_profile() -> dict[str, Any]:
     return {
         "class": "Analytics_Profile",
@@ -309,13 +336,14 @@ def build_log_profiles_declaration(
     include_ltm: bool = True,
     include_asm: bool = False,
     include_afm: bool = False,
+    include_dns: bool = False,
     include_http_analytics: bool = False,
     include_tcp_analytics: bool = False,
 ) -> dict[str, Any]:
     """Build an AS3 ADC declaration containing remote logging/analytics profiles."""
     app_objects: dict[str, Any] = {}
 
-    need_syslog_chain = include_afm
+    need_syslog_chain = (include_afm and _afm_enabled()) or (include_dns and _dns_enabled())
     need_hsl = include_ltm and _ltm_enabled()
     if need_syslog_chain or need_hsl:
         app_objects.update(
@@ -334,6 +362,9 @@ def build_log_profiles_declaration(
 
     if include_afm and _afm_enabled():
         app_objects[_afm_name()] = _afm_security_log_profile()
+
+    if include_dns and _dns_enabled():
+        app_objects[_dns_name()] = _dns_logging_profile()
 
     if include_http_analytics and _http_analytics_enabled():
         app_objects[_http_analytics_name()] = _http_analytics_profile()
@@ -364,6 +395,8 @@ def _provision_flags(client: BigIPClient) -> dict[str, bool]:
         "ltm": is_module_provisioned(client, "ltm"),
         "asm": is_module_provisioned(client, "asm"),
         "afm": is_module_provisioned(client, "afm"),
+        # BIG-IP DNS is provisioned as module "gtm".
+        "dns": is_module_provisioned(client, "gtm"),
         "avr": is_module_provisioned(client, "avr"),
     }
 
@@ -375,6 +408,7 @@ def ensure_log_profiles_via_as3(
     include_ltm: bool = True,
     include_asm: bool = True,
     include_afm: bool = True,
+    include_dns: bool = True,
     include_avr: bool = True,
 ) -> LogProfilesResult:
     """Install AS3 if needed, then deploy remote logging/analytics profiles."""
@@ -392,10 +426,11 @@ def ensure_log_profiles_via_as3(
     include_ltm = include_ltm and flags["ltm"] and _ltm_enabled()
     include_asm = include_asm and flags["asm"] and _asm_enabled()
     include_afm = include_afm and flags["afm"] and _afm_enabled()
+    include_dns = include_dns and flags["dns"] and _dns_enabled()
     include_http = include_avr and flags["avr"] and _http_analytics_enabled()
     include_tcp = include_avr and flags["avr"] and _tcp_analytics_enabled()
 
-    if not any((include_ltm, include_asm, include_afm, include_http, include_tcp)):
+    if not any((include_ltm, include_asm, include_afm, include_dns, include_http, include_tcp)):
         return LogProfilesResult()
 
     declaration = build_log_profiles_declaration(
@@ -404,6 +439,7 @@ def ensure_log_profiles_via_as3(
         include_ltm=include_ltm,
         include_asm=include_asm,
         include_afm=include_afm,
+        include_dns=include_dns,
         include_http_analytics=include_http,
         include_tcp_analytics=include_tcp,
     )
@@ -417,6 +453,7 @@ def ensure_log_profiles_via_as3(
                 include_ltm=include_ltm,
                 include_asm=include_asm,
                 include_afm=include_afm,
+                include_dns=include_dns,
                 include_http_analytics=False,
                 include_tcp_analytics=False,
             )
@@ -433,11 +470,15 @@ def ensure_log_profiles_via_as3(
         asm_log_profile_created=None,
         afm_log_profile=_full_name(part, _afm_name()) if include_afm else None,
         afm_log_profile_created=None,
+        dns_log_profile=_full_name(part, _dns_name()) if include_dns else None,
+        dns_log_profile_created=None,
         http_analytics_profile=_full_name(part, _http_analytics_name()) if include_http else None,
         http_analytics_profile_created=None,
         tcp_analytics_profile=_full_name(part, _tcp_analytics_name()) if include_tcp else None,
         tcp_analytics_profile_created=None,
-        log_syslog_target=f"{host}:{syslog_port()}" if include_asm or include_afm else None,
+        log_syslog_target=(
+            f"{host}:{syslog_port()}" if include_asm or include_afm or include_dns else None
+        ),
         log_hsl_target=f"{host}:{hsl_port()}" if include_ltm else None,
     )
 
