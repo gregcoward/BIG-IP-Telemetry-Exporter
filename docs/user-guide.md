@@ -56,9 +56,9 @@ flowchart TD
 | Checkbox | Effect |
 |----------|--------|
 | **Export metrics** | Include device in metric polling (OTLP → collector). |
-| **Export logs** | Deploy AS3 remote logging profiles for provisioned modules (LTM/ASM/AFM/AVR). |
+| **Export logs** | Deploy AS3 remote logging profiles for provisioned modules (LTM/ASM/AFM/DNS/AVR). |
 
-After connect, use per-device toggles for **LTM**, **ASM**, **AFM**, **AVR** (when provisioned), and **System → syslog (:5140)**.
+After connect, use per-device toggles for **LTM**, **ASM**, **AFM**, **DNS**, **AVR** (when provisioned), and **System → syslog (:5140)**.
 
 **Connect** / **Add BIG-IP** is enabled when host, username, password, and at least one export option are selected.
 
@@ -82,7 +82,7 @@ When devices are connected, the **Connected status bar** lists each one. The con
 | Control | Action |
 |---------|--------|
 | Checkbox | Include device in export |
-| **Logs → LTM / ASM / AFM / AVR** | Toggle module log profiles (shown only when that module is provisioned) |
+| **Logs → LTM / ASM / AFM / DNS / AVR** | Toggle module log profiles (shown only when that module is provisioned) |
 | **System → syslog (:5140)** | Toggle system syslog forwarding |
 | **Remove** | Disconnect (`DELETE /api/session/{session_id}`) |
 | **Rollback log config** | Remove exporter AS3 profiles and system syslog forwarding (`POST /api/session/{session_id}/rollback`) |
@@ -101,6 +101,7 @@ On connect (when log export is enabled), the exporter verifies AS3, checks modul
 | LTM request-log | `/Common/bigip-telemetry-requestlog` | **Request Logging** | HSL tcplog **5141** |
 | ASM security log | `/Common/bigip-telemetry-asm-log` | **Security Log Profile** (Application Security) | syslog **5140** |
 | AFM security log | `/Common/bigip-telemetry-afm-log` | **Security Log Profile** (Network Firewall) | syslog **5140** |
+| DNS logging | `/Common/bigip-telemetry-dns-log` | **DNS Logging** profile on a **DNS** profile | syslog **5140** |
 | AVR HTTP analytics | `/Common/bigip-telemetry-http-analytics` | HTTP **Analytics** profile | analytics events |
 | AVR TCP analytics | `/Common/bigip-telemetry-tcp-analytics` | TCP **Analytics** profile | analytics events |
 
@@ -158,7 +159,7 @@ Generated file: `otel-collector/generated-config.yaml`
 
 Use **Rollback log config** on a connected device to remove exporter-managed resources on that BIG-IP:
 
-- AS3 application (`Common/Shared` by default) — pools, log destinations, publishers, LTM/ASM/AFM/AVR profiles
+- AS3 application (`Common/Shared` by default) — pools, log destinations, publishers, LTM/ASM/AFM/DNS/AVR profiles
 - System syslog include stanza marked `# bigip_telemetry_exporter_syslog_forwarding`
 
 Requires confirmation in the UI. The API safety latch is `confirm: true` on `POST /api/session/{session_id}/rollback`. Optionally disable steps with `delete_as3`, `remove_system_syslog`, or `save_sys_config_after`.
@@ -188,7 +189,7 @@ Ensure at least one device is **checked** in the connections list, then click **
 **Logs** — continuous (not polled):
 
 - LTM request/response logs → collector **:5141** (when LTM profile is enabled and attached).
-- ASM/AFM security logs → collector **:5140**.
+- ASM/AFM security logs and DNS query/response logs → collector **:5140**.
 - System syslog → collector **:5140** (when system syslog is enabled).
 
 Configure **log exporters** in the collector section to forward received logs to your observability backend.
